@@ -30,13 +30,14 @@ Qualquer transição fora da matriz → `TransicaoDeStatusInvalidaException` →
 
 | Ação | Endpoint | Status resultante | Efeitos |
 |---|---|---|---|
-| Abrir OS | `POST /api/v1/ordens-servico` | Recebida | Gera `NumeroOS`, cadastra o veículo se a placa for nova |
+| Abrir OS | `POST /api/v1/ordens-servico` | Recebida | Gera o número da OS; cadastra cliente e veículo novos; inclui os serviços e peças informados |
 | Iniciar diagnóstico | `POST /ordens-servico/{id}/diagnostico` | EmDiagnostico | — |
 | Incluir/remover serviço/peça | `POST/DELETE /ordens-servico/{id}/servicos` e `/pecas` | (mantém) | Recalcula o orçamento, versão +1 |
 | Enviar orçamento | `POST /ordens-servico/{id}/orcamento/envio` | AguardandoAprovacao | Orçamento disponível em `/me/ordens-servico` |
 | Aprovar | `POST /me/ordens-servico/{id}/orcamento/aprovacao` | EmExecucao | Baixa de estoque na mesma transação; início da execução |
 | Recusar | `POST /me/ordens-servico/{id}/orcamento/recusa` | Finalizada | `Resultado = OrcamentoRecusado`; estoque intocado |
+| Decisão por sistema externo | `POST /integracoes/orcamentos/decisao` | EmExecucao ou Finalizada | Os mesmos efeitos de aprovar ou recusar |
 | Finalizar execução | `POST /ordens-servico/{id}/execucao/finalizacao` | Finalizada | Fim da execução; `Resultado = Concluida` |
 | Registrar entrega | `POST /ordens-servico/{id}/entrega` | Entregue | Data de entrega |
 
-Toda mudança grava um `HistoricoStatus` (de, para, data/hora UTC, usuário) e emite o evento `StatusDaOSAlterado`.
+Toda mudança grava um `HistoricoStatus` (de, para, data/hora UTC, usuário) e emite o evento `StatusDaOSAlterado`. Na abertura e a cada mudança, o cliente com e-mail cadastrado é avisado.

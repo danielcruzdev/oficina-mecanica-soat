@@ -61,7 +61,7 @@ Coletados no agregado (`AggregateRoot.Eventos`) e registrados no log pelo `Ofici
 
 | Comando (método) | Ator (papel) | Evento(s) |
 |---|---|---|
-| `AbrirAsync` / `OrdemDeServico.Abrir` | Atendente | `OrdemDeServicoAberta` |
+| `AbrirOrdemDeServico` / `OrdemDeServico.Abrir` | Atendente | `OrdemDeServicoAberta` |
 | `IniciarDiagnostico` | Mecânico | `DiagnosticoIniciado`, `StatusDaOSAlterado` |
 | `AdicionarServico` / `AdicionarPeca` | Mecânico | `ServicoIncluidoNaOS` / `PecaIncluidaNaOS`, `OrcamentoGerado` |
 | `EnviarOrcamento` | Atendente | `OrcamentoEnviado`, `StatusDaOSAlterado` |
@@ -74,7 +74,7 @@ Coletados no agregado (`AggregateRoot.Eventos`) e registrados no log pelo `Ofici
 | Política | Implementação |
 |---|---|
 | Quando o orçamento é enviado → OS vai para `AguardandoAprovacao` | `OrdemDeServico.EnviarOrcamento` |
-| Quando o orçamento é aprovado → baixar estoque **e** ir para `EmExecucao`, na mesma transação | `OrdemDeServicoService.AprovarOrcamentoAsync` |
+| Quando o orçamento é aprovado → baixar estoque **e** ir para `EmExecucao`, na mesma transação | `AprovarOrcamento` (caso de uso) |
 | Quando o orçamento é recusado → `Finalizada` com resultado "Orçamento recusado" | `OrdemDeServico.RecusarOrcamento` |
 | Quando a baixa deixa saldo ≤ mínimo → `EstoqueAbaixoDoMinimo` | `Peca.BaixarPorOS` |
 | Qualquer mudança de status → registrar `HistoricoStatus` | `OrdemDeServico.MudarStatus` |
@@ -121,9 +121,9 @@ Coletados no agregado (`AggregateRoot.Eventos`) e registrados no log pelo `Ofici
 | Serviço do catálogo | `src/Oficina.Domain/Catalogo/Servico.cs` |
 | Usuário e papéis | `src/Oficina.Domain/Identidade/Usuario.cs` |
 | Dinheiro | `src/Oficina.Domain/Comum/Dinheiro.cs` |
-| Casos de uso da OS (abrir → entregar, aprovação transacional) | `src/Oficina.Application/OrdensDeServico/OrdemDeServicoService.cs` |
-| Tempo médio de execução | `src/Oficina.Application/Relatorios/RelatorioService.cs` |
-| Login e emissão de JWT | `src/Oficina.Application/Identidade/AuthService.cs`, `src/Oficina.Infrastructure/Seguranca/JwtTokenService.cs` |
+| Casos de uso da OS (abrir → entregar, aprovação transacional) | `src/Oficina.Application/OrdensDeServico/` (um arquivo por caso de uso) |
+| Tempo médio de execução | `src/Oficina.Application/Relatorios/CalcularTempoMedioDeExecucao.cs` |
+| Login e emissão de JWT | `src/Oficina.Application/Identidade/AutenticarFuncionario.cs`, `AutenticarCliente.cs`, `src/Oficina.Infrastructure/Seguranca/JwtTokenService.cs` |
 | Unit of Work + despacho de eventos | `src/Oficina.Infrastructure/Persistencia/OficinaDbContext.cs` |
 | Concorrência otimista (xmin) | `src/Oficina.Infrastructure/Persistencia/Configuracoes/PecaConfiguracao.cs` |
 | Endpoints da OS e da área do cliente | `src/Oficina.Api/Endpoints/OrdemDeServicoEndpoints.cs`, `AcessoEndpoints.cs` |
