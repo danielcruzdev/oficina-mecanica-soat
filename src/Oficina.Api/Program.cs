@@ -45,6 +45,7 @@ api.MapServicos();
 api.MapPecas();
 api.MapOrdensDeServico();
 api.MapAreaDoCliente();
+api.MapIntegracoes();
 api.MapRelatorios();
 
 app.Run();

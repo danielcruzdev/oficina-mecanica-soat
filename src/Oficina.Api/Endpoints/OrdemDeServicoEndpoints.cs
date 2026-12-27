@@ -21,7 +21,8 @@ public static class OrdemDeServicoEndpoints
         {
             var os = OrdemDeServicoPresenter.Apresentar(await casoDeUso.ExecutarAsync(request, u.UsuarioId(), ct));
             return TypedResults.Created($"/api/v1/ordens-servico/{os.Id}", os);
-        }).RequireAuthorization(Politicas.Atendimento);
+        }).RequireAuthorization(Politicas.Atendimento)
+            .WithSummary("Abre a OS com cliente, veículo, serviços e peças. Cliente e veículo novos são cadastrados na hora");
 
         grupo.MapGet("/", async ([AsParameters] ListarOrdensDeServicoRequest request, ListarOrdensDeServico casoDeUso,
                 CancellationToken ct) =>
@@ -31,6 +32,10 @@ public static class OrdemDeServicoEndpoints
 
         grupo.MapGet("/{id:guid}", async (Guid id, ObterOrdemDeServico casoDeUso, CancellationToken ct) =>
             OrdemDeServicoPresenter.Apresentar(await casoDeUso.ExecutarAsync(id, ct)));
+
+        grupo.MapGet("/{id:guid}/status", async (Guid id, ConsultarStatusDaOrdem casoDeUso, CancellationToken ct) =>
+                OrdemDeServicoPresenter.ApresentarStatus(await casoDeUso.ExecutarAsync(id, ct)))
+            .WithSummary("Consulta só o status atual da OS");
 
         grupo.MapPost("/{id:guid}/diagnostico", async (Guid id, IniciarDiagnostico casoDeUso, ClaimsPrincipal u,
             CancellationToken ct) =>

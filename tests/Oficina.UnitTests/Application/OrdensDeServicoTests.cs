@@ -21,6 +21,7 @@ public class OrdensDeServicoTests
     private readonly IServicoRepository _servicos = Substitute.For<IServicoRepository>();
     private readonly IPecaRepository _pecas = Substitute.For<IPecaRepository>();
     private readonly IUnitOfWork _uow = Substitute.For<IUnitOfWork>();
+    private readonly INotificadorDeCliente _notificador = Substitute.For<INotificadorDeCliente>();
 
     private readonly Cliente _cliente = new(Documento.Criar("52998224725"), "Maria", null, null);
     private readonly Veiculo _veiculo;
@@ -40,7 +41,7 @@ public class OrdensDeServicoTests
     }
 
     private DetalhamentoDaOrdem Detalhamento => new(_clientes, _veiculos);
-    private AbrirOrdemDeServico Abrir => new(_ordens, _clientes, _veiculos, _uow, TimeProvider.System);
+    private AbrirOrdemDeServico Abrir => new(_ordens, _clientes, _veiculos, _servicos, _pecas, _uow, _notificador, TimeProvider.System);
     private ObterOrdemDeServico Obter => new(_ordens, Detalhamento);
     private ObterOrdemDoCliente ObterDoCliente => new(_ordens, Detalhamento);
     private ListarOrdensDoCliente ListarDoCliente => new(_ordens);
@@ -49,17 +50,20 @@ public class OrdensDeServicoTests
     private RemoverServicoDaOrdem RemoverServico => new(_ordens, _uow);
     private AdicionarPecaNaOrdem AdicionarPeca => new(_ordens, _pecas, _uow);
     private RemoverPecaDaOrdem RemoverPeca => new(_ordens, _uow);
-    private IniciarDiagnostico IniciarDiagnostico => new(_ordens, Detalhamento, _uow, TimeProvider.System);
-    private EnviarOrcamento EnviarOrcamento => new(_ordens, Detalhamento, _uow, TimeProvider.System);
-    private AprovarOrcamento AprovarOrcamento => new(_ordens, _pecas, Detalhamento, _uow, TimeProvider.System);
-    private RecusarOrcamento RecusarOrcamento => new(_ordens, Detalhamento, _uow, TimeProvider.System);
-    private FinalizarExecucao FinalizarExecucao => new(_ordens, Detalhamento, _uow, TimeProvider.System);
-    private RegistrarEntrega RegistrarEntrega => new(_ordens, Detalhamento, _uow, TimeProvider.System);
+    private IniciarDiagnostico IniciarDiagnostico => new(_ordens, Detalhamento, _uow, _notificador, TimeProvider.System);
+    private EnviarOrcamento EnviarOrcamento => new(_ordens, Detalhamento, _uow, _notificador, TimeProvider.System);
+    private AprovarOrcamento AprovarOrcamento => new(_ordens, _pecas, Detalhamento, _uow, _notificador, TimeProvider.System);
+    private RecusarOrcamento RecusarOrcamento => new(_ordens, Detalhamento, _uow, _notificador, TimeProvider.System);
+    private FinalizarExecucao FinalizarExecucao => new(_ordens, Detalhamento, _uow, _notificador, TimeProvider.System);
+    private DecidirOrcamento DecidirOrcamento => new(_ordens, AprovarOrcamento, RecusarOrcamento);
+    private ConsultarStatusDaOrdem ConsultarStatus => new(_ordens);
+    private RegistrarEntrega RegistrarEntrega => new(_ordens, Detalhamento, _uow, _notificador, TimeProvider.System);
 
     private OrdemDeServico NovaOs()
     {
         var os = OrdemDeServico.Abrir("OS-2026-000001", _cliente.Id, _veiculo.Id, "Barulho", Usuario, DateTimeOffset.UtcNow);
         _ordens.ObterPorIdAsync(os.Id, Arg.Any<CancellationToken>()).Returns(os);
+        _ordens.ObterPorNumeroAsync(os.Numero, Arg.Any<CancellationToken>()).Returns(os);
         return os;
     }
 
@@ -299,5 +303,124 @@ public class OrdensDeServicoTests
         Assert.Equal(_cliente.Id, detalhe.Cliente.Id);
         Assert.Equal("ABC1D23", detalhe.Veiculo.Placa.Valor);
         Assert.Single(detalhe.Ordem.Historico);
+    }
+
+    private static AbrirOrdemDeServicoRequest AberturaCompleta(string documento = "52998224725",
+        ClienteDaOrdemRequest? cliente = null, AdicionarServicoRequest[]? servicos = null,
+        AdicionarPecaRequest[]? pecas = null) =>
+        new(documento, new VeiculoDaOrdemRequest("XYZ9A87", "Fiat", "Uno", 2015), "Barulho", cliente, servicos, pecas);
+
+    [Fact]
+    public async Task Abrir_com_servicos_e_pecas_ja_monta_o_orcamento_sem_baixar_estoque()
+    {
+        var os = await Abrir.ExecutarAsync(AberturaCompleta(
+            servicos: [new AdicionarServicoRequest(_servico.Id)], pecas: [new AdicionarPecaRequest(_peca.Id, 2)]), Usuario);
+
+        Assert.Equal(StatusOS.Recebida, os.Ordem.Status);
+        Assert.Equal(120m + 2 * 35m, os.Ordem.Orcamento.Total.Valor);
+        Assert.Equal(5, _peca.Saldo);
+        await _uow.Received(1).SalvarAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Abrir_com_cliente_novo_cadastra_na_hora()
+    {
+        var os = await Abrir.ExecutarAsync(AberturaCompleta("11.222.333/0001-81",
+            new ClienteDaOrdemRequest("Frota SA", "frota@email.com", "1133334444")), Usuario);
+
+        Assert.Equal("Frota SA", os.Cliente.Nome);
+        Assert.Equal(os.Cliente.Id, os.Veiculo.ClienteId);
+        _clientes.Received(1).Adicionar(os.Cliente);
+    }
+
+    [Fact]
+    public async Task Abrir_com_cliente_ja_cadastrado_mantem_o_cadastro_atual()
+    {
+        var os = await Abrir.ExecutarAsync(AberturaCompleta(cliente: new ClienteDaOrdemRequest("Outro nome", null, null)), Usuario);
+
+        Assert.Equal("Maria", os.Cliente.Nome);
+        _clientes.DidNotReceive().Adicionar(Arg.Any<Cliente>());
+    }
+
+    [Fact]
+    public async Task Abrir_com_item_invalido_nao_grava_nem_notifica()
+    {
+        AbrirOrdemDeServicoRequest[] invalidas =
+        [
+            AberturaCompleta(servicos: [new AdicionarServicoRequest(Guid.NewGuid())]),
+            AberturaCompleta(pecas: [new AdicionarPecaRequest(Guid.NewGuid(), 1)]),
+            AberturaCompleta(pecas: [new AdicionarPecaRequest(_peca.Id, 0)]),
+            // A mesma peça em duas linhas: a soma passa do saldo de 5.
+            AberturaCompleta(pecas: [new AdicionarPecaRequest(_peca.Id, 3), new AdicionarPecaRequest(_peca.Id, 3)])
+        ];
+
+        foreach (var request in invalidas)
+            await Assert.ThrowsAnyAsync<Exception>(() => Abrir.ExecutarAsync(request, Usuario));
+
+        await _uow.DidNotReceive().SalvarAsync(Arg.Any<CancellationToken>());
+        await _notificador.DidNotReceiveWithAnyArgs().NotificarStatusAsync(null!, null!);
+    }
+
+    [Fact]
+    public async Task Consultar_status_devolve_a_os()
+    {
+        var os = NovaOs();
+
+        Assert.Equal(StatusOS.Recebida, (await ConsultarStatus.ExecutarAsync(os.Id)).Status);
+        await Assert.ThrowsAsync<NaoEncontradoException>(() => ConsultarStatus.ExecutarAsync(Guid.NewGuid()));
+    }
+
+    [Theory]
+    [InlineData(DecisaoDoOrcamento.Aprovado, StatusOS.EmExecucao, 3)]
+    [InlineData(DecisaoDoOrcamento.Recusado, StatusOS.Finalizada, 5)]
+    public async Task Decisao_externa_segue_as_regras_do_cliente(DecisaoDoOrcamento decisao, StatusOS esperado, int saldo)
+    {
+        var os = OsAguardandoAprovacao(quantidadePeca: 2);
+
+        await DecidirOrcamento.ExecutarAsync(new DecidirOrcamentoRequest(os.Numero, decisao, "Motivo"));
+
+        Assert.Equal(esperado, os.Status);
+        Assert.Equal(saldo, _peca.Saldo);
+        Assert.Equal(DecidirOrcamento.UsuarioExterno, os.Historico.Last().UsuarioId);
+    }
+
+    [Fact]
+    public async Task Decisao_externa_sem_decisao_ou_sem_numero_nao_aprova()
+    {
+        var os = OsAguardandoAprovacao();
+
+        await Assert.ThrowsAsync<DadoInvalidoException>(() =>
+            DecidirOrcamento.ExecutarAsync(new DecidirOrcamentoRequest(os.Numero, null, null)));
+        await Assert.ThrowsAsync<DadoInvalidoException>(() =>
+            DecidirOrcamento.ExecutarAsync(new DecidirOrcamentoRequest(os.Numero, (DecisaoDoOrcamento)9, null)));
+        await Assert.ThrowsAsync<DadoInvalidoException>(() =>
+            DecidirOrcamento.ExecutarAsync(new DecidirOrcamentoRequest(" ", DecisaoDoOrcamento.Aprovado, null)));
+        await Assert.ThrowsAsync<NaoEncontradoException>(() =>
+            DecidirOrcamento.ExecutarAsync(new DecidirOrcamentoRequest("OS-2026-999999", DecisaoDoOrcamento.Aprovado, null)));
+        Assert.Equal(StatusOS.AguardandoAprovacao, os.Status);
+    }
+
+    [Fact]
+    public async Task Cliente_e_avisado_depois_de_gravar_na_abertura_e_em_cada_mudanca_de_status()
+    {
+        var chamadas = new List<string>();
+        _uow.When(u => u.SalvarAsync(Arg.Any<CancellationToken>())).Do(_ => chamadas.Add("gravou"));
+        _notificador.When(n => n.NotificarStatusAsync(Arg.Any<OrdemDeServico>(), _cliente))
+            .Do(c => chamadas.Add(c.Arg<OrdemDeServico>().Status.ToString()));
+
+        var os = (await Abrir.ExecutarAsync(AberturaCompleta(pecas: [new AdicionarPecaRequest(_peca.Id, 1)]), Usuario)).Ordem;
+        _ordens.ObterPorIdAsync(os.Id, Arg.Any<CancellationToken>()).Returns(os);
+        await IniciarDiagnostico.ExecutarAsync(os.Id, Usuario);
+        await EnviarOrcamento.ExecutarAsync(os.Id, Usuario);
+        await AprovarOrcamento.ExecutarAsync(os.Id, _cliente.Id, Usuario);
+        await FinalizarExecucao.ExecutarAsync(os.Id, Usuario);
+        await RegistrarEntrega.ExecutarAsync(os.Id, Usuario);
+
+        var recusada = OsAguardandoAprovacao();
+        await RecusarOrcamento.ExecutarAsync(recusada.Id, _cliente.Id, Usuario, new RecusarOrcamentoRequest(null));
+
+        Assert.Equal(
+            ["gravou", "Recebida", "gravou", "EmDiagnostico", "gravou", "AguardandoAprovacao", "gravou", "EmExecucao",
+                "gravou", "Finalizada", "gravou", "Entregue", "gravou", "Finalizada"], chamadas);
     }
 }

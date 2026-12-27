@@ -7,12 +7,10 @@ namespace Oficina.Infrastructure.Persistencia.Repositorios;
 internal sealed class OrdemDeServicoRepository(OficinaDbContext db) : IOrdemDeServicoRepository
 {
     public Task<OrdemDeServico?> ObterPorIdAsync(Guid id, CancellationToken ct) =>
-        db.OrdensDeServico
-            .Include(o => o.Servicos)
-            .Include(o => o.Pecas)
-            .Include(o => o.Historico)
-            .AsSplitQuery()
-            .FirstOrDefaultAsync(o => o.Id == id, ct);
+        Completas().FirstOrDefaultAsync(o => o.Id == id, ct);
+
+    public Task<OrdemDeServico?> ObterPorNumeroAsync(string numero, CancellationToken ct) =>
+        Completas().FirstOrDefaultAsync(o => o.Numero == numero, ct);
 
     public Task<long> ProximoSequencialAsync(CancellationToken ct) =>
         db.Database
@@ -66,4 +64,11 @@ internal sealed class OrdemDeServicoRepository(OficinaDbContext db) : IOrdemDeSe
         db.OrdensDeServico.AnyAsync(o => o.VeiculoId == veiculoId, ct);
 
     public void Adicionar(OrdemDeServico ordemDeServico) => db.OrdensDeServico.Add(ordemDeServico);
+
+    private IQueryable<OrdemDeServico> Completas() =>
+        db.OrdensDeServico
+            .Include(o => o.Servicos)
+            .Include(o => o.Pecas)
+            .Include(o => o.Historico)
+            .AsSplitQuery();
 }

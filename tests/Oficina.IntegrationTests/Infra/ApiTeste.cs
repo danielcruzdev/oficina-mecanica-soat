@@ -43,11 +43,35 @@ public sealed class ApiTeste(OficinaApiFactory factory)
         return client;
     }
 
-    public async Task<(ClienteResponse Cliente, string Senha)> NovoCliente()
+    public HttpClient SistemaExterno(string token = OficinaApiFactory.TokenDeIntegracao)
+    {
+        var client = Anonimo();
+        client.DefaultRequestHeaders.Add("X-Integracao-Token", token);
+        return client;
+    }
+
+    /// <summary>E-mails recebidos pelo destinatário, do mais antigo para o mais novo.</summary>
+    public async Task<IReadOnlyList<EmailRecebido>> Emails(string destinatario)
+    {
+        using var mailpit = new HttpClient { BaseAddress = factory.CaixaDeEmail };
+        var busca = await mailpit.GetFromJsonAsync<BuscaDeEmails>(
+            $"/api/v1/search?query={Uri.EscapeDataString($"to:\"{destinatario}\"")}", Json);
+
+        var emails = new List<EmailRecebido>();
+        foreach (var email in busca!.Messages.Reverse())
+            emails.Add((await mailpit.GetFromJsonAsync<EmailRecebido>($"/api/v1/message/{email.ID}", Json))!);
+        return emails;
+    }
+
+    private sealed record BuscaDeEmails(IReadOnlyList<EmailEncontrado> Messages);
+
+    private sealed record EmailEncontrado(string ID);
+
+    public async Task<(ClienteResponse Cliente, string Senha)> NovoCliente(string email = "teste@email.com")
     {
         const string senha = "Senha@123";
         var resposta = await (await Atendente()).PostAsJsonAsync("/api/v1/clientes",
-            new CriarClienteRequest(GerarCpf(), "Cliente Teste", "teste@email.com", null, senha));
+            new CriarClienteRequest(GerarCpf(), "Cliente Teste", email, null, senha));
         return (await Ler<ClienteResponse>(resposta, HttpStatusCode.Created), senha);
     }
 
@@ -114,3 +138,5 @@ public sealed class ApiTeste(OficinaApiFactory factory)
         return $"{Letra()}{Letra()}{Letra()}{Random.Shared.Next(10)}{Letra()}{Random.Shared.Next(10, 100)}";
     }
 }
+
+public sealed record EmailRecebido(string Subject, string Text);

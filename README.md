@@ -76,22 +76,24 @@ SQL Server (imagem pesada, licença) e MongoDB (estoque compartilhado pede rela�
 ```bash
 git clone https://github.com/danielcruzdev/oficina-mecanica-soat.git
 cd oficina-mecanica-soat
-cp .env.example .env        # ajuste a senha do banco e a chave JWT
+cp .env.example .env        # ajuste a senha do banco, a chave JWT e o token de integração
 docker compose up -d --build
 ```
 
 A API sobe em `http://localhost:8080`. As migrations e o seed de demonstração são aplicados automaticamente no start.
 
 - Health check: `http://localhost:8080/health`
+- E-mails enviados aos clientes: `http://localhost:8025` (Mailpit, caixa de teste local; nada sai para a internet)
 - Para parar: `docker compose down` (use `-v` para apagar também os dados)
 
 <details>
-<summary>Executar sem Docker (API local + banco no Docker)</summary>
+<summary>Executar sem Docker (API local + banco e e-mail no Docker)</summary>
 
 ```bash
-docker compose up -d db
+docker compose up -d db mailpit
 export ConnectionStrings__Oficina="Host=localhost;Port=5432;Database=oficina;Username=oficina;Password=<POSTGRES_PASSWORD do .env>"
 export Jwt__Key="<JWT_KEY do .env>"
+export Integracao__Token="<INTEGRACAO_TOKEN do .env>"
 dotnet run --project src/Oficina.Api
 ```
 
@@ -105,6 +107,8 @@ Abra **`http://localhost:8080/swagger`**.
 1. Faça login em `POST /api/v1/auth/login` (funcionário) ou `POST /api/v1/auth/clientes/login` (cliente).
 2. Copie o `accessToken` da resposta.
 3. Clique em **Authorize** e cole o token.
+
+`POST /api/v1/integracoes/orcamentos/decisao` é para sistemas externos: em **Authorize**, preencha `Integracao` com o `INTEGRACAO_TOKEN` do `.env`.
 
 O documento OpenAPI fica em `http://localhost:8080/openapi/v1.json`.
 
@@ -123,7 +127,7 @@ O seed também cria 4 serviços, 3 peças/insumos e o veículo `ABC1D23` do clie
 
 ## Testes
 
-Pré-requisito: Docker em execução (os testes de integração sobem um PostgreSQL com Testcontainers).
+Pré-requisito: Docker em execução (os testes de integração sobem um PostgreSQL e um Mailpit com Testcontainers).
 
 ```bash
 dotnet test

@@ -18,6 +18,9 @@ public interface IOrdemDeServicoRepository
     /// <summary>Carrega a OS com itens e histórico.</summary>
     Task<OrdemDeServico?> ObterPorIdAsync(Guid id, CancellationToken ct = default);
 
+    /// <summary>Carrega a OS com itens e histórico.</summary>
+    Task<OrdemDeServico?> ObterPorNumeroAsync(string numero, CancellationToken ct = default);
+
     Task<long> ProximoSequencialAsync(CancellationToken ct = default);
 
     /// <summary>Ordem de prioridade: EmExecucao, AguardandoAprovacao, EmDiagnostico, Recebida; depois as mais antigas.</summary>

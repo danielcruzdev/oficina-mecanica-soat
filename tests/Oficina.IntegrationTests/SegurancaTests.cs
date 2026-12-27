@@ -80,6 +80,7 @@ public class SegurancaTests(OficinaApiFactory factory)
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/health")).StatusCode);
         var openApi = await client.GetStringAsync("/openapi/v1.json");
         Assert.Contains("\"bearer\"", openApi);
+        Assert.Contains("\"X-Integracao-Token\"", openApi);
     }
 
     [Fact]

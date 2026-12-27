@@ -22,6 +22,8 @@ public sealed record OrcamentoResponse(
 
 public sealed record HistoricoStatusResponse(StatusOS? De, StatusOS Para, DateTimeOffset OcorridoEm);
 
+public sealed record StatusDaOrdemResponse(string Numero, StatusOS Status);
+
 public sealed record OrdemDeServicoResumoResponse(Guid Id, string Numero, StatusOS Status, Guid ClienteId,
     Guid VeiculoId, DateTimeOffset AbertaEm, decimal Total);
 
@@ -62,6 +64,8 @@ public static class OrdemDeServicoPresenter
             ordem.EntregueEm,
             ordem.TempoDeExecucao?.TotalMinutes);
     }
+
+    public static StatusDaOrdemResponse ApresentarStatus(OrdemDeServico ordem) => new(ordem.Numero, ordem.Status);
 
     public static IReadOnlyList<OrdemDeServicoResumoResponse> ApresentarResumos(IEnumerable<OrdemDeServico> ordens) =>
         ordens.Select(o => new OrdemDeServicoResumoResponse(o.Id, o.Numero, o.Status, o.ClienteId, o.VeiculoId,

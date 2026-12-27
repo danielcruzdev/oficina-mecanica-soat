@@ -9,6 +9,7 @@ public sealed class RecusarOrcamento(
     IOrdemDeServicoRepository ordens,
     DetalhamentoDaOrdem detalhamento,
     IUnitOfWork unitOfWork,
+    INotificadorDeCliente notificador,
     TimeProvider relogio)
 {
     public async Task<OrdemDeServicoDetalhada> ExecutarAsync(Guid id, Guid clienteId, Guid usuarioId,
@@ -17,6 +18,9 @@ public sealed class RecusarOrcamento(
         var ordem = await ordens.CarregarDoClienteAsync(id, clienteId, ct);
         ordem.RecusarOrcamento(request.Motivo, usuarioId, relogio.GetUtcNow());
         await unitOfWork.SalvarAsync(ct);
-        return await detalhamento.DetalharAsync(ordem, ct);
+
+        var detalhada = await detalhamento.DetalharAsync(ordem, ct);
+        await notificador.NotificarStatusAsync(ordem, detalhada.Cliente);
+        return detalhada;
     }
 }
