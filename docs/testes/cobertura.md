@@ -13,10 +13,10 @@ A meta de **≥ 80%** é medida nos projetos que concentram as regras de negóci
 
 | Métrica (Domain + Application) | Valor |
 |---|---|
-| Cobertura de linhas | **98,8%** (945 de 956) |
-| Cobertura de branches | **96,5%** (224 de 232) |
-| Testes unitários | 131 (xUnit + NSubstitute) |
-| Testes de integração | 31 (WebApplicationFactory + Testcontainers PostgreSQL) |
+| Cobertura de linhas | **98,9%** (1012 de 1023) |
+| Cobertura de branches | **96,7%** (240 de 248) |
+| Testes unitários | 140 (xUnit + NSubstitute) |
+| Testes de integração | 43 (WebApplicationFactory + Testcontainers: PostgreSQL e Mailpit) |
 
 Relatório completo por classe: [`resumo-cobertura.md`](resumo-cobertura.md).
 
@@ -25,12 +25,12 @@ Relatório completo por classe: [`resumo-cobertura.md`](resumo-cobertura.md).
 | Suíte | Projeto | Cobre |
 |---|---|---|
 | Unitários — domínio | `tests/Oficina.UnitTests/Domain` | CPF/CNPJ (incl. alfanumérico), placa, dinheiro, todas as transições válidas e inválidas da OS, cálculo e versão do orçamento, saldo e baixa de estoque, cadastros |
-| Unitários — aplicação | `tests/Oficina.UnitTests/Application` | Casos de uso com repositórios dublados: abertura com veículo novo/existente, disponibilidade de peça, aprovação sem estoque (nada é salvo), recusa, BOLA, login, tempo médio, listagem |
-| Integração | `tests/Oficina.IntegrationTests` | Fluxo completo abrir → entregar, recusa, falta de estoque com rollback (422), aprovações simultâneas na mesma peça, 401/403, BOLA (404), validações 400/409, CRUDs, listagem priorizada |
+| Unitários — aplicação | `tests/Oficina.UnitTests/Application` | Casos de uso com repositórios dublados: abertura com veículo novo/existente, disponibilidade de peça, aprovação sem estoque (nada é salvo), recusa, BOLA, login, tempo médio, listagem, abertura completa, decisão externa, aviso ao cliente em cada mudança de status |
+| Integração | `tests/Oficina.IntegrationTests` | Fluxo completo abrir → entregar, recusa, falta de estoque com rollback (422), aprovações simultâneas na mesma peça, 401/403, BOLA (404), validações 400/409, CRUDs, listagem priorizada, abertura completa (tudo ou nada), consulta de status, decisão externa com token, e-mails recebidos em cada status |
 
 ## Como reproduzir
 
-Pré-requisito: Docker em execução (os testes de integração sobem um PostgreSQL com Testcontainers).
+Pré-requisito: Docker em execução (os testes de integração sobem um PostgreSQL e um Mailpit com Testcontainers).
 
 ```bash
 dotnet tool restore

@@ -3,20 +3,20 @@
 
 |||
 |:---|:---|
-| Generated on: | 18/10/2026 - 17:48:55 |
-| Coverage date: | 18/10/2026 - 17:48:42 - 18/10/2026 - 17:48:54 |
+| Generated on: | 27/12/2026 - 20:33:27 |
+| Coverage date: | 27/12/2026 - 20:33:00 - 27/12/2026 - 20:33:27 |
 | Parser: | MultiReport (2x Cobertura) |
 | Assemblies: | 2 |
-| Classes: | 78 |
-| Files: | 31 |
-| **Line coverage:** | 98.8% (945 of 956) |
-| Covered lines: | 945 |
+| Classes: | 116 |
+| Files: | 75 |
+| **Line coverage:** | 98.9% (1012 of 1023) |
+| Covered lines: | 1012 |
 | Uncovered lines: | 11 |
-| Coverable lines: | 956 |
-| Total lines: | 1530 |
-| **Branch coverage:** | 96.5% (224 of 232) |
-| Covered branches: | 224 |
-| Total branches: | 232 |
+| Coverable lines: | 1023 |
+| Total lines: | 1890 |
+| **Branch coverage:** | 96.7% (240 of 248) |
+| Covered branches: | 240 |
+| Total branches: | 248 |
 | **Method coverage:** | [Feature is only available for sponsors](https://reportgenerator.io/pro) |
 
 </details>
@@ -26,46 +26,84 @@
 
 |**Name**|**Line**|**Branch**|
 |:---|---:|---:|
-|**Oficina.Application**|**100%**|**98.8%**|
+|**Oficina.Application**|**100%**|**99%**|
 |Oficina.Application.Abstracoes.TokenGerado|100%||
+|Oficina.Application.Catalogo.AtualizarServico|100%||
+|Oficina.Application.Catalogo.CarregamentoDeServico|100%|100%|
+|Oficina.Application.Catalogo.CriarServico|100%||
+|Oficina.Application.Catalogo.ListarServicos|100%||
+|Oficina.Application.Catalogo.ObterServico|100%||
+|Oficina.Application.Catalogo.RemoverServico|100%||
 |Oficina.Application.Catalogo.ServicoRequest|100%||
-|Oficina.Application.Catalogo.ServicoResponse|100%||
-|Oficina.Application.Catalogo.ServicoService|100%|100%|
+|Oficina.Application.Clientes.AtualizarCliente|100%||
 |Oficina.Application.Clientes.AtualizarClienteRequest|100%||
-|Oficina.Application.Clientes.ClienteResponse|100%||
-|Oficina.Application.Clientes.ClienteService|100%|100%|
+|Oficina.Application.Clientes.CarregamentoDeCliente|100%|100%|
+|Oficina.Application.Clientes.CriarCliente|100%|100%|
 |Oficina.Application.Clientes.CriarClienteRequest|100%||
+|Oficina.Application.Clientes.ListarClientes|100%||
+|Oficina.Application.Clientes.ObterCliente|100%||
+|Oficina.Application.Clientes.ObterClientePorDocumento|100%|100%|
+|Oficina.Application.Clientes.RemoverCliente|100%||
 |Oficina.Application.Comum.ConflitoException|100%||
 |Oficina.Application.Comum.CredenciaisInvalidasException|100%||
 |Oficina.Application.Comum.NaoEncontradoException|100%||
 |Oficina.Application.Comum.Paginacao|100%||
+|Oficina.Application.Estoque.AtualizarPeca|100%||
 |Oficina.Application.Estoque.AtualizarPecaRequest|100%||
+|Oficina.Application.Estoque.CarregamentoDePeca|100%|100%|
+|Oficina.Application.Estoque.CriarPeca|100%||
 |Oficina.Application.Estoque.CriarPecaRequest|100%||
 |Oficina.Application.Estoque.EntradaEstoqueRequest|100%||
-|Oficina.Application.Estoque.PecaResponse|100%||
-|Oficina.Application.Estoque.PecaService|100%|100%|
-|Oficina.Application.Identidade.AuthService|100%|100%|
+|Oficina.Application.Estoque.ListarPecas|100%||
+|Oficina.Application.Estoque.ObterPeca|100%||
+|Oficina.Application.Estoque.RegistrarEntradaDeEstoque|100%||
+|Oficina.Application.Estoque.RemoverPeca|100%||
+|Oficina.Application.Identidade.AutenticarCliente|100%|100%|
+|Oficina.Application.Identidade.AutenticarFuncionario|100%|100%|
 |Oficina.Application.Identidade.LoginClienteRequest|100%||
 |Oficina.Application.Identidade.LoginRequest|100%||
+|Oficina.Application.Identidade.VerificacaoDeCredenciais|100%|100%|
+|Oficina.Application.OrdensDeServico.AbrirOrdemDeServico|100%|95.8%|
 |Oficina.Application.OrdensDeServico.AbrirOrdemDeServicoRequest|100%||
+|Oficina.Application.OrdensDeServico.AdicionarPecaNaOrdem|100%||
 |Oficina.Application.OrdensDeServico.AdicionarPecaRequest|100%||
+|Oficina.Application.OrdensDeServico.AdicionarServicoNaOrdem|100%||
 |Oficina.Application.OrdensDeServico.AdicionarServicoRequest|100%||
-|Oficina.Application.OrdensDeServico.HistoricoStatusResponse|100%||
-|Oficina.Application.OrdensDeServico.ItemPecaResponse|100%||
-|Oficina.Application.OrdensDeServico.ItemServicoResponse|100%||
+|Oficina.Application.OrdensDeServico.AprovarOrcamento|100%|100%|
+|Oficina.Application.OrdensDeServico.CarregamentoDaOrdem|100%|100%|
+|Oficina.Application.OrdensDeServico.ClienteDaOrdemRequest|100%||
+|Oficina.Application.OrdensDeServico.ConsultarStatusDaOrdem|100%||
+|Oficina.Application.OrdensDeServico.DecidirOrcamento|100%|100%|
+|Oficina.Application.OrdensDeServico.DecidirOrcamentoRequest|100%||
+|Oficina.Application.OrdensDeServico.DetalhamentoDaOrdem|100%||
+|Oficina.Application.OrdensDeServico.EnviarOrcamento|100%||
+|Oficina.Application.OrdensDeServico.FinalizarExecucao|100%||
+|Oficina.Application.OrdensDeServico.InclusaoDeItens|100%|100%|
+|Oficina.Application.OrdensDeServico.IniciarDiagnostico|100%||
+|Oficina.Application.OrdensDeServico.ListarOrdensDeServico|100%|100%|
 |Oficina.Application.OrdensDeServico.ListarOrdensDeServicoRequest|100%||
-|Oficina.Application.OrdensDeServico.OrcamentoResponse|100%||
-|Oficina.Application.OrdensDeServico.OrdemDeServicoResponse|100%||
-|Oficina.Application.OrdensDeServico.OrdemDeServicoResumoResponse|100%||
-|Oficina.Application.OrdensDeServico.OrdemDeServicoService|100%|97.6%|
+|Oficina.Application.OrdensDeServico.ListarOrdensDoCliente|100%||
+|Oficina.Application.OrdensDeServico.ObterOrcamento|100%||
+|Oficina.Application.OrdensDeServico.ObterOrdemDeServico|100%||
+|Oficina.Application.OrdensDeServico.ObterOrdemDoCliente|100%||
+|Oficina.Application.OrdensDeServico.OrdemDeServicoDetalhada|100%||
+|Oficina.Application.OrdensDeServico.RecusarOrcamento|100%||
 |Oficina.Application.OrdensDeServico.RecusarOrcamentoRequest|100%||
+|Oficina.Application.OrdensDeServico.RegistrarEntrega|100%||
+|Oficina.Application.OrdensDeServico.RemoverPecaDaOrdem|100%|100%|
+|Oficina.Application.OrdensDeServico.RemoverServicoDaOrdem|100%|100%|
 |Oficina.Application.OrdensDeServico.VeiculoDaOrdemRequest|100%||
-|Oficina.Application.Relatorios.RelatorioService|100%|100%|
-|Oficina.Application.Relatorios.TempoMedioExecucaoResponse|100%||
+|Oficina.Application.Relatorios.CalcularTempoMedioDeExecucao|100%|100%|
+|Oficina.Application.Relatorios.TempoMedioExecucao|100%||
+|Oficina.Application.Veiculos.AtualizarVeiculo|100%||
 |Oficina.Application.Veiculos.AtualizarVeiculoRequest|100%||
+|Oficina.Application.Veiculos.CarregamentoDeVeiculo|100%|100%|
+|Oficina.Application.Veiculos.CriarVeiculo|100%|100%|
 |Oficina.Application.Veiculos.CriarVeiculoRequest|100%||
-|Oficina.Application.Veiculos.VeiculoResponse|100%||
-|Oficina.Application.Veiculos.VeiculoService|100%|100%|
+|Oficina.Application.Veiculos.ListarVeiculos|100%||
+|Oficina.Application.Veiculos.ObterVeiculo|100%||
+|Oficina.Application.Veiculos.PlacaDisponivel|100%|100%|
+|Oficina.Application.Veiculos.RemoverVeiculo|100%|100%|
 
 </details>
 <details><summary>Oficina.Domain - 97.9%</summary>
@@ -111,6 +149,6 @@
 |Oficina.Domain.Veiculos.Placa|90%|100%|
 |Oficina.Domain.Veiculos.Veiculo|100%|100%|
 |System.Text.RegularExpressions.Generated|94.5%|87.5%|
-|System.Text.RegularExpressions.Generated.<RegexGenerator_g>FB678B588B53F96D<br/>A11833D0004D0E42196CAFDDF6D6669EB8457711DC72501D8__Formato_0|94.3%|90%|
+|System.Text.RegularExpressions.Generated.<RegexGenerator_g>F24567223DDB1152<br/>4DB746179ABF0C04BB90F54F859016D633722845E1B00C3F2__Formato_0|94.3%|90%|
 
 </details>
