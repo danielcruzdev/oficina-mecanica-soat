@@ -14,6 +14,7 @@ public static class Politicas
     public const string Oficina = nameof(Oficina);
     public const string Funcionario = nameof(Funcionario);
     public const string Cliente = nameof(Cliente);
+    public const string Integracao = nameof(Integracao);
     public const string LimiteLogin = nameof(LimiteLogin);
 }
 
@@ -25,7 +26,13 @@ public static class Seguranca
         if (jwt.Key.Length < 32)
             throw new InvalidOperationException("Jwt:Key não configurada ou com menos de 32 caracteres (256 bits).");
 
+        var tokenDeIntegracao = configuration["Integracao:Token"] ?? "";
+        if (tokenDeIntegracao.Length < 32)
+            throw new InvalidOperationException("Integracao:Token não configurado ou com menos de 32 caracteres.");
+
         services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+            .AddScheme<TokenDeIntegracaoOptions, AutenticacaoDeIntegracao>(AutenticacaoDeIntegracao.Esquema,
+                o => o.Token = tokenDeIntegracao)
             .AddJwtBearer(o =>
             {
                 o.MapInboundClaims = false;
@@ -51,7 +58,9 @@ public static class Seguranca
             .AddPolicy(Politicas.Oficina, p => p.RequireRole(nameof(Papel.Administrador), nameof(Papel.Mecanico)))
             .AddPolicy(Politicas.Funcionario, p => p.RequireRole(
                 nameof(Papel.Administrador), nameof(Papel.Atendente), nameof(Papel.Mecanico)))
-            .AddPolicy(Politicas.Cliente, p => p.RequireRole(nameof(Papel.Cliente)).RequireClaim(ClaimsOficina.ClienteId));
+            .AddPolicy(Politicas.Cliente, p => p.RequireRole(nameof(Papel.Cliente)).RequireClaim(ClaimsOficina.ClienteId))
+            .AddPolicy(Politicas.Integracao, p => p.AddAuthenticationSchemes(AutenticacaoDeIntegracao.Esquema)
+                .RequireAuthenticatedUser());
 
         // Proteção contra força bruta no login: N tentativas por minuto por IP.
         var loginPorMinuto = configuration.GetValue("RateLimit:LoginPorMinuto", 5);

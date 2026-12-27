@@ -22,11 +22,22 @@ services:
       Jwt__Key: ${JWT_KEY:?defina JWT_KEY no .env}
       Jwt__Issuer: ${JWT_ISSUER:-oficina-api}
       Jwt__Audience: ${JWT_AUDIENCE:-oficina-clientes}
+      Integracao__Token: ${INTEGRACAO_TOKEN:?defina INTEGRACAO_TOKEN no .env}
+      Smtp__Host: mailpit
     ports:
       - "8080:8080"
     depends_on:
       db:
         condition: service_healthy
+      mailpit:
+        condition: service_started
+
+  # Caixa de e-mail de teste: recebe tudo o que a API envia e não repassa nada para a internet.
+  mailpit:
+    image: axllent/mailpit:v1.35.1
+    ports:
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
 
 volumes:
   pgdata:

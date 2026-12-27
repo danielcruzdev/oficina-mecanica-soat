@@ -8,6 +8,7 @@ using Oficina.Domain.Estoque;
 using Oficina.Domain.Identidade;
 using Oficina.Domain.OrdensDeServico;
 using Oficina.Domain.Veiculos;
+using Oficina.Infrastructure.Notificacoes;
 using Oficina.Infrastructure.Persistencia;
 using Oficina.Infrastructure.Persistencia.Repositorios;
 using Oficina.Infrastructure.Seguranca;
@@ -35,6 +36,8 @@ public static class DependencyInjection
         services.AddSingleton<ISenhaHasher, SenhaHasher>();
         services.Configure<JwtOptions>(configuration.GetSection(JwtOptions.Secao));
         services.AddSingleton<ITokenService, JwtTokenService>();
+        services.Configure<SmtpOptions>(configuration.GetSection(SmtpOptions.Secao));
+        services.AddSingleton<INotificadorDeCliente, NotificadorPorEmail>();
 
         return services;
     }

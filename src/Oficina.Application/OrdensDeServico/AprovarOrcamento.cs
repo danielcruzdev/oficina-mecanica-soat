@@ -13,6 +13,7 @@ public sealed class AprovarOrcamento(
     IPecaRepository pecas,
     DetalhamentoDaOrdem detalhamento,
     IUnitOfWork unitOfWork,
+    INotificadorDeCliente notificador,
     TimeProvider relogio)
 {
     public async Task<OrdemDeServicoDetalhada> ExecutarAsync(Guid id, Guid clienteId, Guid usuarioId,
@@ -24,7 +25,10 @@ public sealed class AprovarOrcamento(
         await BaixarEstoque(ordem, agora, ct);
 
         await unitOfWork.SalvarAsync(ct);
-        return await detalhamento.DetalharAsync(ordem, ct);
+
+        var detalhada = await detalhamento.DetalharAsync(ordem, ct);
+        await notificador.NotificarStatusAsync(ordem, detalhada.Cliente);
+        return detalhada;
     }
 
     private async Task BaixarEstoque(OrdemDeServico ordem, DateTimeOffset agora, CancellationToken ct)
