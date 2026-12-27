@@ -487,3 +487,5 @@ $RECYCLE.BIN/
 *.tfstate.*
 # Credencial de acesso ao cluster, gravada pelo provider do kind
 infra/cluster/*-config
+# Valores reais do Secret da API (o modelo é o secret.yaml.example)
+k8s/secret.yaml

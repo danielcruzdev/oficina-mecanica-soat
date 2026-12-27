@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: oficina-api
+  namespace: oficina
+data:
+  Jwt__Issuer: oficina-api
+  Jwt__Audience: oficina-clientes
+  Smtp__Host: mailpit
+  Smtp__Port: "1025"
+  Smtp__Remetente: oficina@oficina.local
