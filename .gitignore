@@ -480,3 +480,10 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+# Credencial de acesso ao cluster, gravada pelo provider do kind
+infra/cluster/*-config
