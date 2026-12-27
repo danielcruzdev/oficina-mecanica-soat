@@ -157,7 +157,7 @@ Resultado atual: **98,8% de linhas** e **96,5% de branches**, com 131 testes uni
 
 ```
 oficina-mecanica-soat/
-├─ .github/workflows/ci.yml        # build + testes + cobertura + pacotes vulneráveis
+├─ .github/workflows/ci.yml        # build, testes, imagem Docker e deploy no Kubernetes
 ├─ docs/
 │  ├─ arquitetura/                 # C4, ADRs, máquina de estados, requisitos
 │  ├─ ddd/                         # linguagem ubíqua, modelo, matriz doc ↔ código, Event Storming
