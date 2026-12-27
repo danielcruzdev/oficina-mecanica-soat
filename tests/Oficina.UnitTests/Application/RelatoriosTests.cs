@@ -1,17 +1,12 @@
 using NSubstitute;
-using Oficina.Application.Abstracoes;
 using Oficina.Application.OrdensDeServico;
 using Oficina.Application.Relatorios;
-using Oficina.Domain.Catalogo;
-using Oficina.Domain.Clientes;
 using Oficina.Domain.Comum;
-using Oficina.Domain.Estoque;
 using Oficina.Domain.OrdensDeServico;
-using Oficina.Domain.Veiculos;
 
 namespace Oficina.UnitTests.Application;
 
-public class RelatorioServiceTests
+public class RelatoriosTests
 {
     private static readonly DateTimeOffset Inicio = new(2026, 10, 1, 8, 0, 0, TimeSpan.Zero);
     private readonly IOrdemDeServicoRepository _ordens = Substitute.For<IOrdemDeServicoRepository>();
@@ -34,7 +29,7 @@ public class RelatorioServiceTests
         _ordens.ListarExecutadasAsync(null, null, null, Arg.Any<CancellationToken>())
             .Returns([OsExecutada(30), OsExecutada(60), OsExecutada(90)]);
 
-        var resultado = await new RelatorioService(_ordens).TempoMedioExecucaoAsync(null, null, null);
+        var resultado = await new CalcularTempoMedioDeExecucao(_ordens).ExecutarAsync(null, null, null);
 
         Assert.Equal(3, resultado.Quantidade);
         Assert.Equal(60, resultado.MediaMinutos);
@@ -45,7 +40,7 @@ public class RelatorioServiceTests
     [Fact]
     public async Task Sem_os_executadas_retorna_quantidade_zero()
     {
-        var resultado = await new RelatorioService(_ordens).TempoMedioExecucaoAsync(Inicio, Inicio.AddDays(1), Guid.NewGuid());
+        var resultado = await new CalcularTempoMedioDeExecucao(_ordens).ExecutarAsync(Inicio, Inicio.AddDays(1), Guid.NewGuid());
 
         Assert.Equal(0, resultado.Quantidade);
         Assert.Null(resultado.MediaMinutos);
@@ -55,11 +50,7 @@ public class RelatorioServiceTests
     public async Task Listagem_converte_filtros_e_normaliza_paginacao()
     {
         _ordens.ListarAsync(Arg.Any<FiltroOrdensDeServico>(), Arg.Any<CancellationToken>()).Returns([OsExecutada(10)]);
-        var service = new OrdemDeServicoService(_ordens, Substitute.For<IClienteRepository>(),
-            Substitute.For<IVeiculoRepository>(), Substitute.For<IServicoRepository>(),
-            Substitute.For<IPecaRepository>(), Substitute.For<IUnitOfWork>(), TimeProvider.System);
-
-        var lista = await service.ListarAsync(new ListarOrdensDeServicoRequest(
+        var lista = await new ListarOrdensDeServico(_ordens).ExecutarAsync(new ListarOrdensDeServicoRequest(
             StatusOS.Finalizada, "529.982.247-25", "abc-1d23", Inicio, null, 0, 1000));
 
         Assert.Single(lista);
@@ -77,11 +68,7 @@ public class RelatorioServiceTests
     [Fact]
     public async Task Listagem_sem_filtros_nao_cria_documento_nem_placa()
     {
-        var service = new OrdemDeServicoService(_ordens, Substitute.For<IClienteRepository>(),
-            Substitute.For<IVeiculoRepository>(), Substitute.For<IServicoRepository>(),
-            Substitute.For<IPecaRepository>(), Substitute.For<IUnitOfWork>(), TimeProvider.System);
-
-        await service.ListarAsync(new ListarOrdensDeServicoRequest());
+        await new ListarOrdensDeServico(_ordens).ExecutarAsync(new ListarOrdensDeServicoRequest());
 
         await _ordens.Received(1).ListarAsync(
             Arg.Is<FiltroOrdensDeServico>(f => f.Status == null && f.Documento == null && f.Placa == null),

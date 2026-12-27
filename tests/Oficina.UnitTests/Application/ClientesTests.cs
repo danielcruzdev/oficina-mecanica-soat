@@ -8,29 +8,34 @@ using Oficina.Domain.Identidade;
 
 namespace Oficina.UnitTests.Application;
 
-public class ClienteServiceTests
+public class ClientesTests
 {
     private readonly IClienteRepository _clientes = Substitute.For<IClienteRepository>();
     private readonly IUsuarioRepository _usuarios = Substitute.For<IUsuarioRepository>();
     private readonly ISenhaHasher _hasher = Substitute.For<ISenhaHasher>();
     private readonly IUnitOfWork _uow = Substitute.For<IUnitOfWork>();
-    private readonly ClienteService _service;
 
-    public ClienteServiceTests()
+    public ClientesTests()
     {
         _hasher.Gerar(Arg.Any<string>()).Returns("hash");
-        _service = new ClienteService(_clientes, _usuarios, _hasher, _uow);
     }
+
+    private CriarCliente Criar => new(_clientes, _usuarios, _hasher, _uow);
+    private ObterCliente Obter => new(_clientes);
+    private ObterClientePorDocumento ObterPorDocumento => new(_clientes);
+    private ListarClientes Listar => new(_clientes);
+    private AtualizarCliente Atualizar => new(_clientes, _uow);
+    private RemoverCliente Remover => new(_clientes, _uow);
 
     private static Cliente NovoCliente() => new(Documento.Criar("52998224725"), "Maria", null, null);
 
     [Fact]
     public async Task Criar_com_senha_cria_acesso_do_cliente()
     {
-        var resposta = await _service.CriarAsync(new CriarClienteRequest("529.982.247-25", "Maria", null, null, "Senha@123"));
+        var resposta = await Criar.ExecutarAsync(new CriarClienteRequest("529.982.247-25", "Maria", null, null, "Senha@123"));
 
-        Assert.Equal("52998224725", resposta.Documento);
-        Assert.Equal(TipoPessoa.Fisica, resposta.TipoPessoa);
+        Assert.Equal("52998224725", resposta.Documento.Numero);
+        Assert.Equal(TipoPessoa.Fisica, resposta.Documento.Tipo);
         _clientes.Received(1).Adicionar(Arg.Any<Cliente>());
         _usuarios.Received(1).Adicionar(Arg.Is<Usuario>(u => u.Papel == Papel.Cliente && u.Login == "52998224725"));
         await _uow.Received(1).SalvarAsync(Arg.Any<CancellationToken>());
@@ -39,7 +44,7 @@ public class ClienteServiceTests
     [Fact]
     public async Task Criar_sem_senha_nao_cria_acesso()
     {
-        await _service.CriarAsync(new CriarClienteRequest("52998224725", "Maria", null, null, null));
+        await Criar.ExecutarAsync(new CriarClienteRequest("52998224725", "Maria", null, null, null));
 
         _usuarios.DidNotReceive().Adicionar(Arg.Any<Usuario>());
     }
@@ -48,7 +53,7 @@ public class ClienteServiceTests
     public async Task Criar_com_senha_curta_lanca_dado_invalido()
     {
         await Assert.ThrowsAsync<DadoInvalidoException>(() =>
-            _service.CriarAsync(new CriarClienteRequest("52998224725", "Maria", null, null, "123")));
+            Criar.ExecutarAsync(new CriarClienteRequest("52998224725", "Maria", null, null, "123")));
         await _uow.DidNotReceive().SalvarAsync(Arg.Any<CancellationToken>());
     }
 
@@ -58,14 +63,14 @@ public class ClienteServiceTests
         _clientes.ObterPorDocumentoAsync(Arg.Any<Documento>(), Arg.Any<CancellationToken>()).Returns(NovoCliente());
 
         await Assert.ThrowsAsync<ConflitoException>(() =>
-            _service.CriarAsync(new CriarClienteRequest("52998224725", "Maria", null, null, null)));
+            Criar.ExecutarAsync(new CriarClienteRequest("52998224725", "Maria", null, null, null)));
     }
 
     [Fact]
     public async Task Obter_inexistente_lanca_nao_encontrado()
     {
-        await Assert.ThrowsAsync<NaoEncontradoException>(() => _service.ObterAsync(Guid.NewGuid()));
-        await Assert.ThrowsAsync<NaoEncontradoException>(() => _service.ObterPorDocumentoAsync("52998224725"));
+        await Assert.ThrowsAsync<NaoEncontradoException>(() => Obter.ExecutarAsync(Guid.NewGuid()));
+        await Assert.ThrowsAsync<NaoEncontradoException>(() => ObterPorDocumento.ExecutarAsync("52998224725"));
     }
 
     [Fact]
@@ -75,8 +80,8 @@ public class ClienteServiceTests
         _clientes.ObterPorIdAsync(cliente.Id, Arg.Any<CancellationToken>()).Returns(cliente);
         _clientes.ObterPorDocumentoAsync(cliente.Documento, Arg.Any<CancellationToken>()).Returns(cliente);
 
-        Assert.Equal(cliente.Id, (await _service.ObterAsync(cliente.Id)).Id);
-        Assert.Equal(cliente.Id, (await _service.ObterPorDocumentoAsync("529.982.247-25")).Id);
+        Assert.Equal(cliente.Id, (await Obter.ExecutarAsync(cliente.Id)).Id);
+        Assert.Equal(cliente.Id, (await ObterPorDocumento.ExecutarAsync("529.982.247-25")).Id);
     }
 
     [Fact]
@@ -84,7 +89,7 @@ public class ClienteServiceTests
     {
         _clientes.ListarAsync(1, 100, Arg.Any<CancellationToken>()).Returns([NovoCliente()]);
 
-        var lista = await _service.ListarAsync(0, 500);
+        var lista = await Listar.ExecutarAsync(0, 500);
 
         Assert.Single(lista);
     }
@@ -95,8 +100,8 @@ public class ClienteServiceTests
         var cliente = NovoCliente();
         _clientes.ObterPorIdAsync(cliente.Id, Arg.Any<CancellationToken>()).Returns(cliente);
 
-        var atualizado = await _service.AtualizarAsync(cliente.Id, new AtualizarClienteRequest("Maria Souza", "m@x.com", null));
-        await _service.RemoverAsync(cliente.Id);
+        var atualizado = await Atualizar.ExecutarAsync(cliente.Id, new AtualizarClienteRequest("Maria Souza", "m@x.com", null));
+        await Remover.ExecutarAsync(cliente.Id);
 
         Assert.Equal("Maria Souza", atualizado.Nome);
         Assert.False(cliente.Ativo);

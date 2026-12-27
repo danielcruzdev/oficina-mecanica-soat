@@ -3,13 +3,6 @@ using Microsoft.EntityFrameworkCore;
 using Oficina.Api.Configuracao;
 using Oficina.Api.Endpoints;
 using Oficina.Application.Abstracoes;
-using Oficina.Application.Catalogo;
-using Oficina.Application.Clientes;
-using Oficina.Application.Estoque;
-using Oficina.Application.Identidade;
-using Oficina.Application.OrdensDeServico;
-using Oficina.Application.Relatorios;
-using Oficina.Application.Veiculos;
 using Oficina.Infrastructure;
 using Oficina.Infrastructure.Persistencia;
 
@@ -17,13 +10,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddSeguranca(builder.Configuration);
-builder.Services.AddScoped<AuthService>();
-builder.Services.AddScoped<ClienteService>();
-builder.Services.AddScoped<VeiculoService>();
-builder.Services.AddScoped<ServicoService>();
-builder.Services.AddScoped<PecaService>();
-builder.Services.AddScoped<OrdemDeServicoService>();
-builder.Services.AddScoped<RelatorioService>();
+builder.Services.AddCasosDeUso();
 
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddProblemDetails();

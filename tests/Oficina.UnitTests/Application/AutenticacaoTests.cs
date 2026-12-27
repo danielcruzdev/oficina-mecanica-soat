@@ -7,29 +7,32 @@ using Oficina.Domain.Identidade;
 
 namespace Oficina.UnitTests.Application;
 
-public class AuthServiceTests
+public class AutenticacaoTests
 {
     private readonly IUsuarioRepository _usuarios = Substitute.For<IUsuarioRepository>();
     private readonly ISenhaHasher _hasher = Substitute.For<ISenhaHasher>();
     private readonly ITokenService _tokens = Substitute.For<ITokenService>();
-    private readonly AuthService _service;
+    private readonly AutenticarFuncionario _autenticarFuncionario;
+    private readonly AutenticarCliente _autenticarCliente;
 
     private readonly Usuario _admin = Usuario.Funcionario("admin@oficina.local", "hash", Papel.Administrador);
     private readonly Usuario _cliente = Usuario.DoCliente(new Cliente(Documento.Criar("52998224725"), "Maria", null, null), "hash");
 
-    public AuthServiceTests()
+    public AutenticacaoTests()
     {
         _hasher.Verificar("hash", "certa").Returns(true);
         _usuarios.ObterPorLoginAsync("admin@oficina.local", Arg.Any<CancellationToken>()).Returns(_admin);
         _usuarios.ObterPorLoginAsync("52998224725", Arg.Any<CancellationToken>()).Returns(_cliente);
         _tokens.Gerar(Arg.Any<Usuario>()).Returns(new TokenGerado("jwt", DateTimeOffset.UtcNow.AddHours(1)));
-        _service = new AuthService(_usuarios, _hasher, _tokens);
+        var credenciais = new VerificacaoDeCredenciais(_usuarios, _hasher);
+        _autenticarFuncionario = new AutenticarFuncionario(credenciais, _tokens);
+        _autenticarCliente = new AutenticarCliente(credenciais, _tokens);
     }
 
     [Fact]
     public async Task Funcionario_com_senha_correta_recebe_token()
     {
-        var token = await _service.LoginFuncionarioAsync(new LoginRequest("admin@oficina.local", "certa"));
+        var token = await _autenticarFuncionario.ExecutarAsync(new LoginRequest("admin@oficina.local", "certa"));
 
         Assert.Equal("jwt", token.AccessToken);
         _tokens.Received(1).Gerar(_admin);
@@ -43,7 +46,7 @@ public class AuthServiceTests
     public async Task Funcionario_com_credenciais_invalidas_e_recusado(string login, string senha)
     {
         await Assert.ThrowsAsync<CredenciaisInvalidasException>(() =>
-            _service.LoginFuncionarioAsync(new LoginRequest(login, senha)));
+            _autenticarFuncionario.ExecutarAsync(new LoginRequest(login, senha)));
     }
 
     [Fact]
@@ -52,20 +55,20 @@ public class AuthServiceTests
         _admin.Desativar();
 
         await Assert.ThrowsAsync<CredenciaisInvalidasException>(() =>
-            _service.LoginFuncionarioAsync(new LoginRequest("admin@oficina.local", "certa")));
+            _autenticarFuncionario.ExecutarAsync(new LoginRequest("admin@oficina.local", "certa")));
     }
 
     [Fact]
     public async Task Cliente_nao_entra_pelo_login_de_funcionario()
     {
         await Assert.ThrowsAsync<CredenciaisInvalidasException>(() =>
-            _service.LoginFuncionarioAsync(new LoginRequest("52998224725", "certa")));
+            _autenticarFuncionario.ExecutarAsync(new LoginRequest("52998224725", "certa")));
     }
 
     [Fact]
     public async Task Cliente_entra_com_documento_formatado()
     {
-        var token = await _service.LoginClienteAsync(new LoginClienteRequest("529.982.247-25", "certa"));
+        var token = await _autenticarCliente.ExecutarAsync(new LoginClienteRequest("529.982.247-25", "certa"));
 
         Assert.Equal("jwt", token.AccessToken);
         _tokens.Received(1).Gerar(_cliente);
@@ -75,7 +78,7 @@ public class AuthServiceTests
     public async Task Cliente_com_documento_invalido_recebe_credenciais_invalidas()
     {
         await Assert.ThrowsAsync<CredenciaisInvalidasException>(() =>
-            _service.LoginClienteAsync(new LoginClienteRequest("123", "certa")));
+            _autenticarCliente.ExecutarAsync(new LoginClienteRequest("123", "certa")));
     }
 
     [Fact]
@@ -85,6 +88,6 @@ public class AuthServiceTests
             .Returns(Usuario.Funcionario("11222333000181", "hash", Papel.Atendente));
 
         await Assert.ThrowsAsync<CredenciaisInvalidasException>(() =>
-            _service.LoginClienteAsync(new LoginClienteRequest("11222333000181", "certa")));
+            _autenticarCliente.ExecutarAsync(new LoginClienteRequest("11222333000181", "certa")));
     }
 }
