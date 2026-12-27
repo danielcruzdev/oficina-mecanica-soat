@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Oficina.Api.Configuracao;
+using Oficina.Api.Presenters;
 using Oficina.Application.OrdensDeServico;
 using Oficina.Application.Relatorios;
 
@@ -15,53 +16,63 @@ public static class OrdemDeServicoEndpoints
         var grupo = api.MapGroup("/ordens-servico").WithTags("Ordens de serviço")
             .RequireAuthorization(Politicas.Funcionario);
 
-        grupo.MapPost("/", async (AbrirOrdemDeServicoRequest request, OrdemDeServicoService s, ClaimsPrincipal u,
+        grupo.MapPost("/", async (AbrirOrdemDeServicoRequest request, AbrirOrdemDeServico casoDeUso, ClaimsPrincipal u,
             CancellationToken ct) =>
         {
-            var os = await s.AbrirAsync(request, u.UsuarioId(), ct);
+            var os = OrdemDeServicoPresenter.Apresentar(await casoDeUso.ExecutarAsync(request, u.UsuarioId(), ct));
             return TypedResults.Created($"/api/v1/ordens-servico/{os.Id}", os);
         }).RequireAuthorization(Politicas.Atendimento);
 
-        grupo.MapGet("/", ([AsParameters] ListarOrdensDeServicoRequest request, OrdemDeServicoService s,
-                CancellationToken ct) => s.ListarAsync(request, ct))
+        grupo.MapGet("/", async ([AsParameters] ListarOrdensDeServicoRequest request, ListarOrdensDeServico casoDeUso,
+                CancellationToken ct) =>
+                OrdemDeServicoPresenter.ApresentarResumos(await casoDeUso.ExecutarAsync(request, ct)))
             .WithSummary("Lista OS priorizadas: EmExecucao > AguardandoAprovacao > EmDiagnostico > Recebida, " +
                          "mais antigas primeiro. Finalizada/Entregue só com filtro de status.");
 
-        grupo.MapGet("/{id:guid}", (Guid id, OrdemDeServicoService s, CancellationToken ct) => s.ObterAsync(id, ct));
+        grupo.MapGet("/{id:guid}", async (Guid id, ObterOrdemDeServico casoDeUso, CancellationToken ct) =>
+            OrdemDeServicoPresenter.Apresentar(await casoDeUso.ExecutarAsync(id, ct)));
 
-        grupo.MapPost("/{id:guid}/diagnostico", (Guid id, OrdemDeServicoService s, ClaimsPrincipal u,
-            CancellationToken ct) => s.IniciarDiagnosticoAsync(id, u.UsuarioId(), ct))
+        grupo.MapPost("/{id:guid}/diagnostico", async (Guid id, IniciarDiagnostico casoDeUso, ClaimsPrincipal u,
+            CancellationToken ct) =>
+            OrdemDeServicoPresenter.Apresentar(await casoDeUso.ExecutarAsync(id, u.UsuarioId(), ct)))
             .RequireAuthorization(Politicas.Oficina);
 
-        grupo.MapPost("/{id:guid}/servicos", (Guid id, AdicionarServicoRequest request, OrdemDeServicoService s,
-            CancellationToken ct) => s.AdicionarServicoAsync(id, request, ct))
+        grupo.MapPost("/{id:guid}/servicos", async (Guid id, AdicionarServicoRequest request,
+            AdicionarServicoNaOrdem casoDeUso, CancellationToken ct) =>
+            OrdemDeServicoPresenter.ApresentarOrcamento(await casoDeUso.ExecutarAsync(id, request, ct)))
             .RequireAuthorization(Politicas.Oficina);
 
-        grupo.MapDelete("/{id:guid}/servicos/{itemId:guid}", (Guid id, Guid itemId, OrdemDeServicoService s,
-            CancellationToken ct) => s.RemoverServicoAsync(id, itemId, ct))
+        grupo.MapDelete("/{id:guid}/servicos/{itemId:guid}", async (Guid id, Guid itemId,
+            RemoverServicoDaOrdem casoDeUso, CancellationToken ct) =>
+            OrdemDeServicoPresenter.ApresentarOrcamento(await casoDeUso.ExecutarAsync(id, itemId, ct)))
             .RequireAuthorization(Politicas.Oficina);
 
-        grupo.MapPost("/{id:guid}/pecas", (Guid id, AdicionarPecaRequest request, OrdemDeServicoService s,
-            CancellationToken ct) => s.AdicionarPecaAsync(id, request, ct))
+        grupo.MapPost("/{id:guid}/pecas", async (Guid id, AdicionarPecaRequest request,
+            AdicionarPecaNaOrdem casoDeUso, CancellationToken ct) =>
+            OrdemDeServicoPresenter.ApresentarOrcamento(await casoDeUso.ExecutarAsync(id, request, ct)))
             .RequireAuthorization(Politicas.Oficina);
 
-        grupo.MapDelete("/{id:guid}/pecas/{itemId:guid}", (Guid id, Guid itemId, OrdemDeServicoService s,
-            CancellationToken ct) => s.RemoverPecaAsync(id, itemId, ct))
+        grupo.MapDelete("/{id:guid}/pecas/{itemId:guid}", async (Guid id, Guid itemId,
+            RemoverPecaDaOrdem casoDeUso, CancellationToken ct) =>
+            OrdemDeServicoPresenter.ApresentarOrcamento(await casoDeUso.ExecutarAsync(id, itemId, ct)))
             .RequireAuthorization(Politicas.Oficina);
 
-        grupo.MapGet("/{id:guid}/orcamento", (Guid id, OrdemDeServicoService s, CancellationToken ct) =>
-            s.ObterOrcamentoAsync(id, ct));
+        grupo.MapGet("/{id:guid}/orcamento", async (Guid id, ObterOrcamento casoDeUso, CancellationToken ct) =>
+            OrdemDeServicoPresenter.ApresentarOrcamento(await casoDeUso.ExecutarAsync(id, ct)));
 
-        grupo.MapPost("/{id:guid}/orcamento/envio", (Guid id, OrdemDeServicoService s, ClaimsPrincipal u,
-            CancellationToken ct) => s.EnviarOrcamentoAsync(id, u.UsuarioId(), ct))
+        grupo.MapPost("/{id:guid}/orcamento/envio", async (Guid id, EnviarOrcamento casoDeUso, ClaimsPrincipal u,
+            CancellationToken ct) =>
+            OrdemDeServicoPresenter.Apresentar(await casoDeUso.ExecutarAsync(id, u.UsuarioId(), ct)))
             .RequireAuthorization(Politicas.Atendimento);
 
-        grupo.MapPost("/{id:guid}/execucao/finalizacao", (Guid id, OrdemDeServicoService s, ClaimsPrincipal u,
-            CancellationToken ct) => s.FinalizarExecucaoAsync(id, u.UsuarioId(), ct))
+        grupo.MapPost("/{id:guid}/execucao/finalizacao", async (Guid id, FinalizarExecucao casoDeUso, ClaimsPrincipal u,
+            CancellationToken ct) =>
+            OrdemDeServicoPresenter.Apresentar(await casoDeUso.ExecutarAsync(id, u.UsuarioId(), ct)))
             .RequireAuthorization(Politicas.Oficina);
 
-        grupo.MapPost("/{id:guid}/entrega", (Guid id, OrdemDeServicoService s, ClaimsPrincipal u,
-            CancellationToken ct) => s.RegistrarEntregaAsync(id, u.UsuarioId(), ct))
+        grupo.MapPost("/{id:guid}/entrega", async (Guid id, RegistrarEntrega casoDeUso, ClaimsPrincipal u,
+            CancellationToken ct) =>
+            OrdemDeServicoPresenter.Apresentar(await casoDeUso.ExecutarAsync(id, u.UsuarioId(), ct)))
             .RequireAuthorization(Politicas.Atendimento);
     }
 
@@ -69,8 +80,9 @@ public static class OrdemDeServicoEndpoints
     {
         api.MapGroup("/relatorios").WithTags("Relatórios")
             .RequireAuthorization(Politicas.Administrador)
-            .MapGet("/tempo-medio-execucao", (DateTimeOffset? de, DateTimeOffset? ate, Guid? servicoId,
-                RelatorioService s, CancellationToken ct) => s.TempoMedioExecucaoAsync(de, ate, servicoId, ct))
+            .MapGet("/tempo-medio-execucao", async (DateTimeOffset? de, DateTimeOffset? ate, Guid? servicoId,
+                CalcularTempoMedioDeExecucao casoDeUso, CancellationToken ct) =>
+                RelatorioPresenter.Apresentar(await casoDeUso.ExecutarAsync(de, ate, servicoId, ct)))
             .WithSummary("Tempo médio, mínimo e máximo de execução (em minutos) das OS finalizadas no período");
     }
 }

@@ -11,7 +11,7 @@ using Oficina.Domain.Veiculos;
 
 namespace Oficina.UnitTests.Application;
 
-public class OrdemDeServicoServiceTests
+public class OrdensDeServicoTests
 {
     private static readonly Guid Usuario = Guid.NewGuid();
 
@@ -21,14 +21,13 @@ public class OrdemDeServicoServiceTests
     private readonly IServicoRepository _servicos = Substitute.For<IServicoRepository>();
     private readonly IPecaRepository _pecas = Substitute.For<IPecaRepository>();
     private readonly IUnitOfWork _uow = Substitute.For<IUnitOfWork>();
-    private readonly OrdemDeServicoService _service;
 
     private readonly Cliente _cliente = new(Documento.Criar("52998224725"), "Maria", null, null);
     private readonly Veiculo _veiculo;
     private readonly Servico _servico = new("Alinhamento", null, Dinheiro.Criar(120m), 45);
     private readonly Peca _peca = new("FLT-001", "Filtro", TipoItem.Peca, "un", Dinheiro.Criar(35m), 1, 5, DateTimeOffset.UtcNow);
 
-    public OrdemDeServicoServiceTests()
+    public OrdensDeServicoTests()
     {
         _veiculo = new Veiculo(_cliente.Id, Placa.Criar("ABC1D23"), "VW", "Gol", 2020);
         _clientes.ObterPorDocumentoAsync(_cliente.Documento, Arg.Any<CancellationToken>()).Returns(_cliente);
@@ -38,8 +37,24 @@ public class OrdemDeServicoServiceTests
         _pecas.ObterPorIdAsync(_peca.Id, Arg.Any<CancellationToken>()).Returns(_peca);
         _pecas.ObterPorIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>()).Returns([_peca]);
         _ordens.ProximoSequencialAsync(Arg.Any<CancellationToken>()).Returns(123L);
-        _service = new OrdemDeServicoService(_ordens, _clientes, _veiculos, _servicos, _pecas, _uow, TimeProvider.System);
     }
+
+    private DetalhamentoDaOrdem Detalhamento => new(_clientes, _veiculos);
+    private AbrirOrdemDeServico Abrir => new(_ordens, _clientes, _veiculos, _uow, TimeProvider.System);
+    private ObterOrdemDeServico Obter => new(_ordens, Detalhamento);
+    private ObterOrdemDoCliente ObterDoCliente => new(_ordens, Detalhamento);
+    private ListarOrdensDoCliente ListarDoCliente => new(_ordens);
+    private ObterOrcamento ObterOrcamento => new(_ordens);
+    private AdicionarServicoNaOrdem AdicionarServico => new(_ordens, _servicos, _uow);
+    private RemoverServicoDaOrdem RemoverServico => new(_ordens, _uow);
+    private AdicionarPecaNaOrdem AdicionarPeca => new(_ordens, _pecas, _uow);
+    private RemoverPecaDaOrdem RemoverPeca => new(_ordens, _uow);
+    private IniciarDiagnostico IniciarDiagnostico => new(_ordens, Detalhamento, _uow, TimeProvider.System);
+    private EnviarOrcamento EnviarOrcamento => new(_ordens, Detalhamento, _uow, TimeProvider.System);
+    private AprovarOrcamento AprovarOrcamento => new(_ordens, _pecas, Detalhamento, _uow, TimeProvider.System);
+    private RecusarOrcamento RecusarOrcamento => new(_ordens, Detalhamento, _uow, TimeProvider.System);
+    private FinalizarExecucao FinalizarExecucao => new(_ordens, Detalhamento, _uow, TimeProvider.System);
+    private RegistrarEntrega RegistrarEntrega => new(_ordens, Detalhamento, _uow, TimeProvider.System);
 
     private OrdemDeServico NovaOs()
     {
@@ -63,12 +78,12 @@ public class OrdemDeServicoServiceTests
     {
         _veiculos.ObterPorPlacaAsync(_veiculo.Placa, Arg.Any<CancellationToken>()).Returns(_veiculo);
 
-        var os = await _service.AbrirAsync(
+        var os = await Abrir.ExecutarAsync(
             new AbrirOrdemDeServicoRequest("529.982.247-25", new VeiculoDaOrdemRequest("ABC1D23", null, null, null), "Barulho"),
             Usuario);
 
-        Assert.Matches(@"^OS-\d{4}-000123$", os.Numero);
-        Assert.Equal(StatusOS.Recebida, os.Status);
+        Assert.Matches(@"^OS-\d{4}-000123$", os.Ordem.Numero);
+        Assert.Equal(StatusOS.Recebida, os.Ordem.Status);
         Assert.Equal(_veiculo.Id, os.Veiculo.Id);
         _veiculos.DidNotReceive().Adicionar(Arg.Any<Veiculo>());
         _ordens.Received(1).Adicionar(Arg.Any<OrdemDeServico>());
@@ -78,18 +93,18 @@ public class OrdemDeServicoServiceTests
     [Fact]
     public async Task Abrir_com_placa_nova_cadastra_o_veiculo_na_hora()
     {
-        var os = await _service.AbrirAsync(
+        var os = await Abrir.ExecutarAsync(
             new AbrirOrdemDeServicoRequest("52998224725", new VeiculoDaOrdemRequest("XYZ9A87", "Fiat", "Uno", 2015), "Revisão"),
             Usuario);
 
-        Assert.Equal("XYZ9A87", os.Veiculo.Placa);
+        Assert.Equal("XYZ9A87", os.Veiculo.Placa.Valor);
         _veiculos.Received(1).Adicionar(Arg.Is<Veiculo>(v => v.ClienteId == _cliente.Id));
     }
 
     [Fact]
     public async Task Abrir_com_placa_nova_sem_dados_do_veiculo_lanca_dado_invalido()
     {
-        await Assert.ThrowsAsync<DadoInvalidoException>(() => _service.AbrirAsync(
+        await Assert.ThrowsAsync<DadoInvalidoException>(() => Abrir.ExecutarAsync(
             new AbrirOrdemDeServicoRequest("52998224725", new VeiculoDaOrdemRequest("XYZ9A87", null, null, null), "Revisão"),
             Usuario));
     }
@@ -97,7 +112,7 @@ public class OrdemDeServicoServiceTests
     [Fact]
     public async Task Abrir_para_cliente_inexistente_lanca_nao_encontrado()
     {
-        await Assert.ThrowsAsync<NaoEncontradoException>(() => _service.AbrirAsync(
+        await Assert.ThrowsAsync<NaoEncontradoException>(() => Abrir.ExecutarAsync(
             new AbrirOrdemDeServicoRequest("11.222.333/0001-81", new VeiculoDaOrdemRequest("ABC1D23", null, null, null), "X"),
             Usuario));
     }
@@ -107,7 +122,7 @@ public class OrdemDeServicoServiceTests
     {
         _cliente.Inativar();
 
-        await Assert.ThrowsAsync<DomainException>(() => _service.AbrirAsync(
+        await Assert.ThrowsAsync<DomainException>(() => Abrir.ExecutarAsync(
             new AbrirOrdemDeServicoRequest("52998224725", new VeiculoDaOrdemRequest("ABC1D23", null, null, null), "X"),
             Usuario));
     }
@@ -118,7 +133,7 @@ public class OrdemDeServicoServiceTests
         var deOutro = new Veiculo(Guid.NewGuid(), Placa.Criar("ABC1D23"), "VW", "Gol", 2020);
         _veiculos.ObterPorPlacaAsync(deOutro.Placa, Arg.Any<CancellationToken>()).Returns(deOutro);
 
-        await Assert.ThrowsAsync<DomainException>(() => _service.AbrirAsync(
+        await Assert.ThrowsAsync<DomainException>(() => Abrir.ExecutarAsync(
             new AbrirOrdemDeServicoRequest("52998224725", new VeiculoDaOrdemRequest("ABC1D23", null, null, null), "X"),
             Usuario));
     }
@@ -128,11 +143,11 @@ public class OrdemDeServicoServiceTests
     {
         var os = NovaOs();
 
-        await _service.AdicionarServicoAsync(os.Id, new AdicionarServicoRequest(_servico.Id));
-        var orcamento = await _service.AdicionarPecaAsync(os.Id, new AdicionarPecaRequest(_peca.Id, 2));
+        await AdicionarServico.ExecutarAsync(os.Id, new AdicionarServicoRequest(_servico.Id));
+        var orcamento = await AdicionarPeca.ExecutarAsync(os.Id, new AdicionarPecaRequest(_peca.Id, 2));
 
-        Assert.Equal(190m, orcamento.Total);
-        Assert.Equal(2, orcamento.Versao);
+        Assert.Equal(190m, orcamento.Orcamento.Total.Valor);
+        Assert.Equal(2, orcamento.Orcamento.Versao);
         Assert.Single(orcamento.Servicos);
         Assert.Single(orcamento.Pecas);
     }
@@ -143,17 +158,17 @@ public class OrdemDeServicoServiceTests
         var os = NovaOs();
         _servico.Inativar();
 
-        await Assert.ThrowsAsync<DomainException>(() => _service.AdicionarServicoAsync(os.Id, new AdicionarServicoRequest(_servico.Id)));
-        await Assert.ThrowsAsync<NaoEncontradoException>(() => _service.AdicionarServicoAsync(os.Id, new AdicionarServicoRequest(Guid.NewGuid())));
+        await Assert.ThrowsAsync<DomainException>(() => AdicionarServico.ExecutarAsync(os.Id, new AdicionarServicoRequest(_servico.Id)));
+        await Assert.ThrowsAsync<NaoEncontradoException>(() => AdicionarServico.ExecutarAsync(os.Id, new AdicionarServicoRequest(Guid.NewGuid())));
     }
 
     [Fact]
     public async Task Incluir_peca_sem_saldo_considera_o_que_ja_foi_incluido()
     {
         var os = NovaOs();
-        await _service.AdicionarPecaAsync(os.Id, new AdicionarPecaRequest(_peca.Id, 4));
+        await AdicionarPeca.ExecutarAsync(os.Id, new AdicionarPecaRequest(_peca.Id, 4));
 
-        await Assert.ThrowsAsync<DomainException>(() => _service.AdicionarPecaAsync(os.Id, new AdicionarPecaRequest(_peca.Id, 2)));
+        await Assert.ThrowsAsync<DomainException>(() => AdicionarPeca.ExecutarAsync(os.Id, new AdicionarPecaRequest(_peca.Id, 2)));
         Assert.Equal(5, _peca.Saldo);
     }
 
@@ -163,23 +178,23 @@ public class OrdemDeServicoServiceTests
         var os = NovaOs();
         _peca.Inativar();
 
-        await Assert.ThrowsAsync<DomainException>(() => _service.AdicionarPecaAsync(os.Id, new AdicionarPecaRequest(_peca.Id, 1)));
-        await Assert.ThrowsAsync<NaoEncontradoException>(() => _service.AdicionarPecaAsync(os.Id, new AdicionarPecaRequest(Guid.NewGuid(), 1)));
+        await Assert.ThrowsAsync<DomainException>(() => AdicionarPeca.ExecutarAsync(os.Id, new AdicionarPecaRequest(_peca.Id, 1)));
+        await Assert.ThrowsAsync<NaoEncontradoException>(() => AdicionarPeca.ExecutarAsync(os.Id, new AdicionarPecaRequest(Guid.NewGuid(), 1)));
     }
 
     [Fact]
     public async Task Remover_itens_e_consultar_orcamento()
     {
         var os = NovaOs();
-        var servico = (await _service.AdicionarServicoAsync(os.Id, new AdicionarServicoRequest(_servico.Id))).Servicos[0];
-        var peca = (await _service.AdicionarPecaAsync(os.Id, new AdicionarPecaRequest(_peca.Id, 1))).Pecas[0];
+        var servico = (await AdicionarServico.ExecutarAsync(os.Id, new AdicionarServicoRequest(_servico.Id))).Servicos.Single();
+        var peca = (await AdicionarPeca.ExecutarAsync(os.Id, new AdicionarPecaRequest(_peca.Id, 1))).Pecas.Single();
 
-        await _service.RemoverServicoAsync(os.Id, servico.Id);
-        await _service.RemoverPecaAsync(os.Id, peca.Id);
+        await RemoverServico.ExecutarAsync(os.Id, servico.Id);
+        await RemoverPeca.ExecutarAsync(os.Id, peca.Id);
 
-        Assert.Equal(0m, (await _service.ObterOrcamentoAsync(os.Id)).Total);
-        await Assert.ThrowsAsync<NaoEncontradoException>(() => _service.RemoverServicoAsync(os.Id, Guid.NewGuid()));
-        await Assert.ThrowsAsync<NaoEncontradoException>(() => _service.RemoverPecaAsync(os.Id, Guid.NewGuid()));
+        Assert.Equal(0m, (await ObterOrcamento.ExecutarAsync(os.Id)).Orcamento.Total.Valor);
+        await Assert.ThrowsAsync<NaoEncontradoException>(() => RemoverServico.ExecutarAsync(os.Id, Guid.NewGuid()));
+        await Assert.ThrowsAsync<NaoEncontradoException>(() => RemoverPeca.ExecutarAsync(os.Id, Guid.NewGuid()));
     }
 
     [Fact]
@@ -188,11 +203,11 @@ public class OrdemDeServicoServiceTests
         var os = NovaOs();
         os.AdicionarServico(_servico.Id, _servico.Nome, _servico.PrecoMaoDeObra);
 
-        Assert.Equal(StatusOS.EmDiagnostico, (await _service.IniciarDiagnosticoAsync(os.Id, Usuario)).Status);
-        var enviada = await _service.EnviarOrcamentoAsync(os.Id, Usuario);
+        Assert.Equal(StatusOS.EmDiagnostico, (await IniciarDiagnostico.ExecutarAsync(os.Id, Usuario)).Ordem.Status);
+        var enviada = await EnviarOrcamento.ExecutarAsync(os.Id, Usuario);
 
-        Assert.Equal(StatusOS.AguardandoAprovacao, enviada.Status);
-        Assert.Equal(3, enviada.Historico.Count);
+        Assert.Equal(StatusOS.AguardandoAprovacao, enviada.Ordem.Status);
+        Assert.Equal(3, enviada.Ordem.Historico.Count);
     }
 
     [Fact]
@@ -200,9 +215,9 @@ public class OrdemDeServicoServiceTests
     {
         var os = OsAguardandoAprovacao(quantidadePeca: 2);
 
-        var resposta = await _service.AprovarOrcamentoAsync(os.Id, _cliente.Id, Usuario);
+        var resposta = await AprovarOrcamento.ExecutarAsync(os.Id, _cliente.Id, Usuario);
 
-        Assert.Equal(StatusOS.EmExecucao, resposta.Status);
+        Assert.Equal(StatusOS.EmExecucao, resposta.Ordem.Status);
         Assert.Equal(3, _peca.Saldo);
         Assert.Contains(_peca.Movimentacoes, m => m.Tipo == TipoMovimentacao.SaidaOS && m.OrdemDeServicoId == os.Id);
         await _uow.Received(1).SalvarAsync(Arg.Any<CancellationToken>());
@@ -214,7 +229,7 @@ public class OrdemDeServicoServiceTests
         var os = OsAguardandoAprovacao(quantidadePeca: 5);
         _peca.BaixarPorOS(1, Guid.NewGuid(), DateTimeOffset.UtcNow);
 
-        await Assert.ThrowsAsync<DomainException>(() => _service.AprovarOrcamentoAsync(os.Id, _cliente.Id, Usuario));
+        await Assert.ThrowsAsync<DomainException>(() => AprovarOrcamento.ExecutarAsync(os.Id, _cliente.Id, Usuario));
         await _uow.DidNotReceive().SalvarAsync(Arg.Any<CancellationToken>());
     }
 
@@ -224,9 +239,9 @@ public class OrdemDeServicoServiceTests
         var os = OsAguardandoAprovacao();
         var outroCliente = Guid.NewGuid();
 
-        await Assert.ThrowsAsync<NaoEncontradoException>(() => _service.AprovarOrcamentoAsync(os.Id, outroCliente, Usuario));
+        await Assert.ThrowsAsync<NaoEncontradoException>(() => AprovarOrcamento.ExecutarAsync(os.Id, outroCliente, Usuario));
         await Assert.ThrowsAsync<NaoEncontradoException>(() =>
-            _service.RecusarOrcamentoAsync(os.Id, outroCliente, Usuario, new RecusarOrcamentoRequest(null)));
+            RecusarOrcamento.ExecutarAsync(os.Id, outroCliente, Usuario, new RecusarOrcamentoRequest(null)));
         Assert.Equal(StatusOS.AguardandoAprovacao, os.Status);
     }
 
@@ -235,10 +250,10 @@ public class OrdemDeServicoServiceTests
     {
         var os = OsAguardandoAprovacao();
 
-        var resposta = await _service.RecusarOrcamentoAsync(os.Id, _cliente.Id, Usuario, new RecusarOrcamentoRequest("Caro"));
+        var resposta = await RecusarOrcamento.ExecutarAsync(os.Id, _cliente.Id, Usuario, new RecusarOrcamentoRequest("Caro"));
 
-        Assert.Equal(StatusOS.Finalizada, resposta.Status);
-        Assert.Equal(ResultadoOS.OrcamentoRecusado, resposta.Resultado);
+        Assert.Equal(StatusOS.Finalizada, resposta.Ordem.Status);
+        Assert.Equal(ResultadoOS.OrcamentoRecusado, resposta.Ordem.Resultado);
         Assert.Equal(5, _peca.Saldo);
     }
 
@@ -246,15 +261,15 @@ public class OrdemDeServicoServiceTests
     public async Task Finalizar_e_entregar()
     {
         var os = OsAguardandoAprovacao();
-        await _service.AprovarOrcamentoAsync(os.Id, _cliente.Id, Usuario);
+        await AprovarOrcamento.ExecutarAsync(os.Id, _cliente.Id, Usuario);
 
-        var finalizada = await _service.FinalizarExecucaoAsync(os.Id, Usuario);
-        var entregue = await _service.RegistrarEntregaAsync(os.Id, Usuario);
+        await FinalizarExecucao.ExecutarAsync(os.Id, Usuario);
+        Assert.Equal(StatusOS.Finalizada, os.Status);
+        Assert.NotNull(os.TempoDeExecucao);
 
-        Assert.Equal(StatusOS.Finalizada, finalizada.Status);
-        Assert.NotNull(finalizada.TempoExecucaoMinutos);
-        Assert.Equal(StatusOS.Entregue, entregue.Status);
-        Assert.NotNull(entregue.EntregueEm);
+        await RegistrarEntrega.ExecutarAsync(os.Id, Usuario);
+        Assert.Equal(StatusOS.Entregue, os.Status);
+        Assert.NotNull(os.EntregueEm);
     }
 
     [Fact]
@@ -263,15 +278,15 @@ public class OrdemDeServicoServiceTests
         var os = NovaOs();
         _ordens.ListarPorClienteAsync(_cliente.Id, Arg.Any<CancellationToken>()).Returns([os]);
 
-        Assert.Single(await _service.ListarDoClienteAsync(_cliente.Id));
-        Assert.Equal(os.Id, (await _service.ObterDoClienteAsync(os.Id, _cliente.Id)).Id);
-        await Assert.ThrowsAsync<NaoEncontradoException>(() => _service.ObterDoClienteAsync(os.Id, Guid.NewGuid()));
+        Assert.Single(await ListarDoCliente.ExecutarAsync(_cliente.Id));
+        Assert.Equal(os.Id, (await ObterDoCliente.ExecutarAsync(os.Id, _cliente.Id)).Ordem.Id);
+        await Assert.ThrowsAsync<NaoEncontradoException>(() => ObterDoCliente.ExecutarAsync(os.Id, Guid.NewGuid()));
     }
 
     [Fact]
     public async Task Os_inexistente_lanca_nao_encontrado()
     {
-        await Assert.ThrowsAsync<NaoEncontradoException>(() => _service.ObterAsync(Guid.NewGuid()));
+        await Assert.ThrowsAsync<NaoEncontradoException>(() => Obter.ExecutarAsync(Guid.NewGuid()));
     }
 
     [Fact]
@@ -279,10 +294,10 @@ public class OrdemDeServicoServiceTests
     {
         var os = NovaOs();
 
-        var detalhe = await _service.ObterAsync(os.Id);
+        var detalhe = await Obter.ExecutarAsync(os.Id);
 
         Assert.Equal(_cliente.Id, detalhe.Cliente.Id);
-        Assert.Equal("ABC1D23", detalhe.Veiculo.Placa);
-        Assert.Single(detalhe.Historico);
+        Assert.Equal("ABC1D23", detalhe.Veiculo.Placa.Valor);
+        Assert.Single(detalhe.Ordem.Historico);
     }
 }
