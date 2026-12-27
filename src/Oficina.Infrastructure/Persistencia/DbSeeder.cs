@@ -14,6 +14,9 @@ public static class DbSeeder
 {
     public static async Task SeedAsync(OficinaDbContext db, ISenhaHasher hasher, TimeProvider relogio)
     {
+        // Vários pods podem subir juntos: um grava o seed, os outros esperam a trava e já o encontram pronto.
+        await using var transacao = await db.Database.BeginTransactionAsync();
+        await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(1)");
         if (await db.Usuarios.AnyAsync())
             return;
 
@@ -42,5 +45,6 @@ public static class DbSeeder
         db.Veiculos.Add(new Veiculo(cliente.Id, Placa.Criar("ABC1D23"), "Volkswagen", "Gol", 2020));
 
         await db.SaveChangesAsync();
+        await transacao.CommitAsync();
     }
 }
