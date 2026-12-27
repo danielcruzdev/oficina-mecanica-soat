@@ -1,12 +1,18 @@
-name: CI
+name: CI/CD
 
 on:
   push:
     branches: [main]
   pull_request:
+  # Permite executar pela aba Actions, sem precisar de um commit.
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   build-test:
+    name: Build, testes e imagem
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -25,3 +31,64 @@ jobs:
         with:
           name: cobertura
           path: TestResults/**/coverage.cobertura.xml
+      - name: Imagem Docker
+        run: docker build -t oficina-api:local .
+      # O deploy usa exatamente a imagem gerada aqui.
+      - name: Exporta a imagem
+        if: github.event_name != 'pull_request'
+        run: docker save oficina-api:local -o oficina-api.tar
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event_name != 'pull_request'
+        with:
+          name: imagem
+          path: oficina-api.tar
+          retention-days: 1
+
+  # O cluster é criado dentro da própria execução e some no fim, porque o GitHub não alcança o kind local.
+  # Os comandos são os mesmos do deploy na máquina do desenvolvedor.
+  deploy:
+    name: Deploy no Kubernetes
+    needs: build-test
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    env:
+      KUBECONFIG: ${{ github.workspace }}/infra/cluster/oficina-config
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: 1.17.3
+          terraform_wrapper: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: imagem
+      - name: Gera segredos descartáveis
+        run: |
+          echo "TF_VAR_postgres_password=$(openssl rand -hex 16)" >> "$GITHUB_ENV"
+          sed -e "s/troque-por-uma-chave.*/$(openssl rand -hex 32)/" \
+              -e "s/troque-por-um-token.*/$(openssl rand -hex 32)/" \
+              k8s/secret.yaml.example > k8s/secret.yaml
+      - name: Cluster (Terraform)
+        run: |
+          terraform -chdir=infra/cluster init -input=false
+          terraform -chdir=infra/cluster apply -auto-approve -input=false
+          kind load image-archive oficina-api.tar --name oficina
+      - name: Banco de dados (Terraform)
+        run: |
+          terraform -chdir=infra/banco init -input=false
+          terraform -chdir=infra/banco apply -auto-approve -input=false
+      - name: Manifestos do Kubernetes
+        run: |
+          kubectl apply -f k8s/
+          kubectl rollout status deploy/mailpit -n oficina --timeout=120s
+          kubectl rollout status deploy/oficina-api -n oficina --timeout=180s
+      - name: Confere a API no ar
+        run: |
+          curl -fsS --retry 10 --retry-delay 3 --retry-all-errors http://localhost:8088/health && echo
+          kubectl get pods,svc,hpa -n oficina
+      - name: Diagnóstico
+        if: failure()
+        run: |
+          kubectl get pods -A
+          kubectl get events -n oficina --sort-by=.lastTimestamp
+          kubectl logs -n oficina -l app=oficina-api --tail=50
