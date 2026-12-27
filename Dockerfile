@@ -12,7 +12,7 @@ RUN dotnet publish src/Oficina.Api/Oficina.Api.csproj -c Release -o /app --no-re
 FROM mcr.microsoft.com/dotnet/aspnet:10.0
 WORKDIR /app
 COPY --from=build /app .
-USER app
-ENV ASPNETCORE_URLS=http://+:8080
+# UID numérico, para o Kubernetes conseguir verificar o runAsNonRoot.
+USER $APP_UID
 EXPOSE 8080
 ENTRYPOINT ["dotnet", "Oficina.Api.dll"]

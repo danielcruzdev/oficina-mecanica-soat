@@ -5,3 +5,5 @@
 .env
 tests
 docs
+infra
+k8s

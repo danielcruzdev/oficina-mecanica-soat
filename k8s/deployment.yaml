@@ -1,0 +1,58 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: oficina-api
+  namespace: oficina
+spec:
+  # Sem "replicas": quem define a quantidade de pods é o HPA (hpa.yaml).
+  selector:
+    matchLabels:
+      app: oficina-api
+  strategy:
+    rollingUpdate:
+      maxUnavailable: 0
+      # No pior caso, 6 pods (5 do HPA + 1) x 15 conexões = 90, abaixo das 100 do PostgreSQL.
+      maxSurge: 1
+  template:
+    metadata:
+      labels:
+        app: oficina-api
+    spec:
+      securityContext:
+        runAsNonRoot: true
+      containers:
+        - name: api
+          image: oficina-api:local
+          # A imagem é carregada no nó com "kind load", sem registry.
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          envFrom:
+            - configMapRef:
+                name: oficina-api
+            - secretRef:
+                name: oficina-api
+          env:
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: postgres
+                  key: POSTGRES_PASSWORD
+            - name: ConnectionStrings__Oficina
+              value: Host=postgres;Database=oficina;Username=oficina;Password=$(POSTGRES_PASSWORD);Maximum Pool Size=15
+          # O HPA calcula o percentual de uso sobre os "requests".
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          # O pod só recebe tráfego depois das migrations e com o banco acessível.
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 3
